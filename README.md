@@ -4,7 +4,7 @@ A question-answering tool for company policies. Ask a question in plain English 
 
 Built for the HCLTech Future Ready AI Engineer Hackathon, Use Case 2: *AI-Powered Policy Document Q&A and Compliance Evidence Assistant*.
 
-**Live app:** `PASTE_DEPLOYED_LINK_HERE`
+**Live app:** (https://policyassistantsupport.streamlit.app/)
 
 **Demo accounts:** `admin`, `hr`, `auditor`, `employee` (passwords are shared with the judges separately)
 
