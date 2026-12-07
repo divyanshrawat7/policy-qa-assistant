@@ -1,0 +1,14 @@
+streamlit
+fastapi
+uvicorn
+pydantic
+python-dotenv
+pymupdf
+python-docx
+rank-bm25
+sentence-transformers
+chromadb
+google-genai
+pandas
+plotly
+pytest
