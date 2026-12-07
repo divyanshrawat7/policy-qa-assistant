@@ -1,0 +1,8 @@
+# App look: near-black background with teal #0A7075 as the accent colour
+[theme]
+base = "dark"
+primaryColor = "#0A7075"
+backgroundColor = "#0B0E0F"
+secondaryBackgroundColor = "#141A1C"
+textColor = "#E8EEEF"
+font = "sans serif"

@@ -22,7 +22,7 @@ from src.admin_data import (add_topic, add_user, delete_topic, get_expiring_poli
 from src.audit import audit_summary, get_audit_log, save_feedback
 from src.compare import comparable_sections, compare_sections
 
-st.set_page_config(page_title="Policy Q&A Assistant", page_icon="📘", layout="wide")
+st.set_page_config(page_title="Policy Q&A Assistant", layout="wide")
 
 
 @st.cache_resource(show_spinner="Loading policies and building the search indexes...")
@@ -40,7 +40,7 @@ pipeline, retriever, ingest_report = boot()
 # ---------------------------------------------------------------- login
 
 def show_login():
-    st.title("📘 Policy Q&A Assistant")
+    st.title("Policy Q&A Assistant")
     st.caption("Northwind Technologies · answers come only from approved policy documents, with citations")
 
     with st.form("login"):
@@ -99,10 +99,10 @@ with st.sidebar:
 # ---------------------------------------------------------------- ask page
 
 STATUS_STYLE = {
-    "Answered": ("✅", st.success),
-    "Abstained": ("🛑", st.warning),
-    "Partial": ("⚠️", st.warning),
-    "Blocked": ("⛔", st.error),
+    "Answered": st.success,
+    "Abstained": st.warning,
+    "Partial": st.warning,
+    "Blocked": st.error,
 }
 
 
@@ -114,7 +114,7 @@ def body_only(text: str) -> str:
 
 def show_conflict(conflict: dict):
     # version check result (Sharad's versioning.py) - shown only when the pipeline sends one
-    st.warning(f"⚠️ Version notice: {conflict.get('message')}")
+    st.warning(f"Version notice: {conflict.get('message')}")
     others = conflict.get("others") or []
     if others:
         with st.expander("Other versions that matched"):
@@ -131,14 +131,14 @@ def show_feedback(audit_id: int):
     if st.session_state.get("feedback_for") == audit_id:
         st.caption("Thanks - your feedback was recorded.")
         return
-    c1, c2, c3 = st.columns([1, 1, 6])
+    c1, c2, c3 = st.columns([1, 1, 4])
     comment = c3.text_input("Comment (optional)", key=f"comment_{audit_id}", label_visibility="collapsed",
                             placeholder="Optional comment for the reviewer")
-    if c1.button("👍", key=f"up_{audit_id}"):
+    if c1.button("Helpful", key=f"up_{audit_id}"):
         save_feedback(audit_id, "up", comment)
         st.session_state.feedback_for = audit_id
         st.rerun()
-    if c2.button("👎", key=f"down_{audit_id}"):
+    if c2.button("Not helpful", key=f"down_{audit_id}"):
         save_feedback(audit_id, "down", comment)
         st.session_state.feedback_for = audit_id
         st.rerun()
@@ -171,14 +171,14 @@ def show_ask():
     if not out:
         return
 
-    icon, box = STATUS_STYLE.get(out["status"], ("ℹ️", st.info))
-    box(f"{icon} {out['status']}")
+    box = STATUS_STYLE.get(out["status"], st.info)
+    box(out["status"])
     st.markdown(out["answer"])
 
     if out.get("conflict"):
         show_conflict(out["conflict"])
     if out.get("intent") == "compare" and out["status"] != "Blocked":
-        st.info("💡 Comparing two clauses? The **Compare** tab puts them side by side with citations.")
+        st.info("Comparing two clauses? The **Compare** tab puts them side by side with citations.")
 
     # a blocked question never reaches the search, so there may be no retrieval at all
     retrieval = out.get("retrieval")
@@ -198,7 +198,7 @@ def show_ask():
 
     show_feedback(out.get("audit_id"))
 
-    with st.expander("🔍 Why this answer? (trace)"):
+    with st.expander("Why this answer? (trace)"):
         if out["status"] == "Blocked":
             # stopped by the input guard before any search or model call
             c1, c2, c3 = st.columns(3)
@@ -224,10 +224,10 @@ def show_ask():
         if rows:
             st.dataframe(pd.DataFrame(rows), hide_index=True)
         if out.get("sanitized_chunks"):
-            st.caption(f"🧹 Removed hidden instructions from: {', '.join(out['sanitized_chunks'])}")
+            st.caption(f"Removed hidden instructions from: {', '.join(out['sanitized_chunks'])}")
         if out.get("citations"):
             st.caption("Citation check: " + ", ".join(
-                f"{'✅' if c['valid'] else '❌'} {c['citation']}" for c in out["citations"]))
+                f"{c['citation']} ({'valid' if c['valid'] else 'not matched'})" for c in out["citations"]))
         st.caption(f"Search mode: {retrieval['mode']} · As-of date: {retrieval['as_of']} · "
                    f"Reason: {out.get('reason') or '-'}")
 
@@ -277,7 +277,7 @@ def show_upload():
 
     m = chunks[0].metadata
     st.session_state.upload_note = (
-        f"✅ Added **{name}**: {len(chunks)} sections · {m.get('title')} v{m.get('version')} · "
+        f"Added **{name}**: {len(chunks)} sections · {m.get('title')} v{m.get('version')} · "
         f"status {m.get('status')} · visibility {m.get('visibility')} · effective {m.get('effective_date')} · "
         f"expiry {m.get('expiry_date')}. Search indexes rebuilt."
     )
@@ -294,7 +294,7 @@ def show_admin():
 
     alerts = admin_alerts()
     if alerts:
-        st.error(f"🚨 {len(alerts)} security alert(s): lockouts or high-severity attempts")
+        st.error(f"{len(alerts)} security alert(s): lockouts or high-severity attempts")
         st.dataframe(pd.DataFrame(alerts)[["ts", "username", "role", "rule", "severity", "action"]], hide_index=True)
 
     st.subheader("Users")
@@ -347,7 +347,7 @@ def show_admin():
     expiring = get_expiring_policies(retriever.chunks, days=10, as_of=as_of)
     if expiring:
         for p in expiring:
-            st.warning(f"⏳ {p['title']} v{p['version']} expires on {p['expiry_date']} ({p['days_left']} days left)")
+            st.warning(f"{p['title']} v{p['version']} expires on {p['expiry_date']} ({p['days_left']} days left)")
     else:
         st.caption("No policies expire in the next 10 days.")
 
@@ -402,8 +402,8 @@ def show_audit():
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Questions", s["total_questions"])
     c2.metric("Avg response", f"{s['avg_latency_ms']} ms")
-    c3.metric("👍", s["thumbs_up"])
-    c4.metric("👎", s["thumbs_down"])
+    c3.metric("Helpful", s["thumbs_up"])
+    c4.metric("Not helpful", s["thumbs_down"])
     if s["by_status"]:
         st.bar_chart(pd.Series(s["by_status"], name="questions"))
     rows = get_audit_log(user["role"])

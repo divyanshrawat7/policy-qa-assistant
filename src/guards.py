@@ -108,10 +108,10 @@ def _block(state: dict, rule: str, category: str, severity: str, refusal: str, t
     # we never say whether the restricted information exists - just that we can't help with it here
     answer = refusal
     if outcome["action"] == "warned":
-        answer += ("\n\n⚠️ This request goes against the acceptable-use policy and has been recorded. "
+        answer += ("\n\nThis request goes against the acceptable-use policy and has been recorded. "
                    "Repeated attempts will lock your account.")
     elif outcome["action"] == "locked":
-        answer += ("\n\n⛔ Your account has been temporarily locked after repeated policy violations. "
+        answer += ("\n\nYour account has been temporarily locked after repeated policy violations. "
                    "An administrator has been notified.")
 
     return {**state, "blocked": True, "block_rule": rule, "topic": topic, "severity": severity,
@@ -209,6 +209,6 @@ def output_guard(state: dict) -> dict:
     if not ok:
         # we don't throw the answer away, but we clearly mark it as needing a human check
         status = "Partial"
-        answer += "\n\n⚠️ Some statements could not be matched to a retrieved source - please verify before relying on them."
+        answer += "\n\nNote: some statements could not be matched to a retrieved source - please verify before relying on them."
 
     return {**state, "answer": answer, "citations": checked, "citations_ok": ok, "status": status}
