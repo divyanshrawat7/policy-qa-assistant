@@ -1,23 +1,26 @@
 """Streamlit app: login page, Ask page with citations and trace, and the Admin page."""
 
+import json
+import re
+import tempfile
 import time
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 from src.auth import current_user, list_users, login, seed_demo_users, unlock_user
-from src.config import get_config
+from src.config import get_config, project_path
 from src.db import init_db
 from src.generation import citation_label
+from src.ingestion import SUPPORTED, ingest_file_chain
 from src.pipeline import load_system
 from src.security import admin_alerts, recent_events
-
-# Rajesh's audit module plugs in later - until it exists the app simply runs without feedback buttons
-try:
-    from src.audit import save_feedback
-except ImportError:
-    save_feedback = None
+from src.admin_data import (add_topic, add_user, delete_topic, get_expiring_policies, get_topics,
+                            policy_overview, set_topic_active)
+from src.audit import audit_summary, get_audit_log, save_feedback
+from src.compare import comparable_sections, compare_sections
 
 st.set_page_config(page_title="Policy Q&A Assistant", page_icon="📘", layout="wide")
 
@@ -78,7 +81,9 @@ with st.sidebar:
         st.session_state.clear()
         st.rerun()
 
-    pages = ["Ask"]
+    pages = ["Ask", "Compare"]
+    if user["role"] in {"Admin", "Auditor"}:
+        pages += ["Audit log", "Evaluation"]
     if user["role"] == "Admin":
         pages.append("Admin")
     page = st.radio("Go to", pages)
@@ -172,6 +177,8 @@ def show_ask():
 
     if out.get("conflict"):
         show_conflict(out["conflict"])
+    if out.get("intent") == "compare" and out["status"] != "Blocked":
+        st.info("💡 Comparing two clauses? The **Compare** tab puts them side by side with citations.")
 
     # a blocked question never reaches the search, so there may be no retrieval at all
     retrieval = out.get("retrieval")
@@ -227,8 +234,63 @@ def show_ask():
 
 # ---------------------------------------------------------------- admin page
 
+MAX_UPLOAD_MB = 5
+
+
+def show_upload():
+    st.subheader("Upload a policy")
+    st.caption("PDF, DOCX or TXT, up to 5 MB. Start the file with the metadata header (Title, Version, Effective date, "
+               "Expiry date, Status, Visibility, Policy owner) - anything missing is marked 'unknown' and flagged in answers.")
+    file = st.file_uploader("Policy document", type=["pdf", "docx", "txt"], key="policy_upload")
+    replace = st.checkbox("Replace a file with the same name if it exists")
+    if not file or not st.button("Add to the knowledge base", type="primary"):
+        return
+
+    # never trust the name or size the browser sends: keep only safe characters and check the size ourselves
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", Path(file.name).name)
+    data = file.getvalue()
+    if Path(name).suffix.lower() not in SUPPORTED:
+        st.error("Only PDF, DOCX and TXT files are accepted.")
+        return
+    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        st.error(f"File is larger than {MAX_UPLOAD_MB} MB.")
+        return
+
+    target = project_path(get_config()["paths"]["policies_dir"]) / name
+    if target.exists() and not replace:
+        st.error(f"{name} already exists. Tick 'Replace' to overwrite it.")
+        return
+
+    # parse it in a throwaway folder first - it only joins the knowledge base if it actually reads into sections
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp = Path(tmp_dir) / name
+        tmp.write_bytes(data)
+        try:
+            chunks = ingest_file_chain.invoke(str(tmp))
+        except Exception as e:
+            st.error(f"Could not read this file: {e}")
+            return
+    if not chunks:
+        st.error("No text could be extracted from this file (is it a scanned image?).")
+        return
+    target.write_bytes(data)
+
+    m = chunks[0].metadata
+    st.session_state.upload_note = (
+        f"✅ Added **{name}**: {len(chunks)} sections · {m.get('title')} v{m.get('version')} · "
+        f"status {m.get('status')} · visibility {m.get('visibility')} · effective {m.get('effective_date')} · "
+        f"expiry {m.get('expiry_date')}. Search indexes rebuilt."
+    )
+    # drop the cached indexes so the next run rebuilds them with the new document included
+    boot.clear()
+    st.session_state.pop("last", None)
+    st.rerun()
+
+
 def show_admin():
     st.title("Admin")
+    if st.session_state.get("upload_note"):
+        st.success(st.session_state.pop("upload_note"))
 
     alerts = admin_alerts()
     if alerts:
@@ -255,13 +317,135 @@ def show_admin():
     else:
         st.caption("No security events yet.")
 
+    st.subheader("Restricted topics")
+    st.caption("Questions on these topics are refused for roles that aren't listed - changes apply from the next question.")
+    topics = get_topics()
+    if topics:
+        st.dataframe(pd.DataFrame(topics)[["id", "topic", "keywords", "allowed_roles", "severity", "active"]], hide_index=True)
+        c1, c2, c3 = st.columns([2, 1, 1])
+        chosen = c1.selectbox("Topic", topics, format_func=lambda t: f"{t['topic']} ({'on' if t['active'] else 'off'})")
+        if c2.button("Turn on / off"):
+            set_topic_active(chosen["id"], not chosen["active"])
+            st.rerun()
+        if c3.button("Delete topic"):
+            delete_topic(chosen["id"])
+            st.rerun()
+    with st.expander("Add a restricted topic"):
+        with st.form("add_topic"):
+            name = st.text_input("Topic name", placeholder="e.g. medical records")
+            keywords = st.text_input("Keywords (comma separated)", placeholder="medical record, diagnosis")
+            roles = st.multiselect("Roles allowed to ask", ["Employee", "HR", "Auditor", "Admin"], default=["HR", "Admin"])
+            refusal = st.text_input("Refusal message", placeholder="This information isn't available through this assistant.")
+            severity = st.selectbox("Severity", ["low", "medium", "high"])
+            if st.form_submit_button("Add topic"):
+                ok, msg = add_topic(name, keywords, ",".join(roles), refusal, severity)
+                (st.success if ok else st.error)(msg)
+
+    st.subheader("Policy lifecycle")
+    st.caption(f"Status of every policy on {as_of.isoformat()} (change the as-of date in the sidebar to preview).")
+    st.dataframe(pd.DataFrame(policy_overview(retriever.chunks, as_of)), hide_index=True)
+    expiring = get_expiring_policies(retriever.chunks, days=10, as_of=as_of)
+    if expiring:
+        for p in expiring:
+            st.warning(f"⏳ {p['title']} v{p['version']} expires on {p['expiry_date']} ({p['days_left']} days left)")
+    else:
+        st.caption("No policies expire in the next 10 days.")
+
+    with st.expander("Create a user"):
+        with st.form("add_user"):
+            new_name = st.text_input("Username")
+            new_pw = st.text_input("Password (min 8 characters)", type="password")
+            new_role = st.selectbox("Role", ["Employee", "HR", "Auditor", "Admin"])
+            if st.form_submit_button("Create user"):
+                ok, msg = add_user(new_name, new_pw, new_role)
+                (st.success if ok else st.error)(msg)
+
+    show_upload()
+
     st.subheader("Ingestion report")
     st.dataframe(pd.DataFrame(ingest_report), hide_index=True)
 
-    st.info("Restricted-topic editor, expiring policies, audit log, Compare and Evaluation tabs arrive next.")
+
+# ---------------------------------------------------------------- compare page
+
+def show_compare():
+    st.title("Compare two clauses")
+    st.caption("Pick two sections - for example two versions of the same policy - and see only the differences the text supports.")
+    options = comparable_sections(retriever.chunks, user["role"])
+    labels = {o["chunk_id"]: o["label"] for o in options}
+    ids = list(labels)
+    default_a = ids.index("travel_policy_v1__section_4") if "travel_policy_v1__section_4" in ids else 0
+    default_b = ids.index("travel_policy_v2__section_4") if "travel_policy_v2__section_4" in ids else min(1, len(ids) - 1)
+    c1, c2 = st.columns(2)
+    a = c1.selectbox("Section A", ids, index=default_a, format_func=labels.get)
+    b = c2.selectbox("Section B", ids, index=default_b, format_func=labels.get)
+    if st.button("Compare", type="primary"):
+        with st.spinner("Comparing..."):
+            st.session_state.compare = compare_sections(retriever.chunks, a, b, user["role"])
+    res = st.session_state.get("compare")
+    if not res:
+        return
+    if not res["ok"]:
+        st.error(res["error"])
+        return
+    st.markdown(res["table"])
+    for d in res["sources"]:
+        with st.expander(citation_label(d.metadata)):
+            st.write(body_only(d.page_content))
+
+
+# ---------------------------------------------------------------- audit log page
+
+def show_audit():
+    st.title("Audit log")
+    s = audit_summary()
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Questions", s["total_questions"])
+    c2.metric("Avg response", f"{s['avg_latency_ms']} ms")
+    c3.metric("👍", s["thumbs_up"])
+    c4.metric("👎", s["thumbs_down"])
+    if s["by_status"]:
+        st.bar_chart(pd.Series(s["by_status"], name="questions"))
+    rows = get_audit_log(user["role"])
+    if rows:
+        cols = ["ts", "username", "role", "question", "intent", "status", "answer", "citations",
+                "conflict_flag", "safety_event", "latency_ms", "model", "feedback", "comment"]
+        st.dataframe(pd.DataFrame(rows)[[c for c in cols if c in rows[0]]], hide_index=True)
+    else:
+        st.caption("No questions logged yet.")
+
+
+# ---------------------------------------------------------------- evaluation page
+
+def show_evaluation():
+    st.title("Evaluation")
+    st.caption("Results from `python -m eval.run_eval` (run offline - it makes many Gemini calls). "
+               "Config A = FAISS only, Config B = BM25 + FAISS + RRF + cross-encoder.")
+    eval_dir = Path(__file__).resolve().parent / "eval"
+    summary_file = eval_dir / "summary.json"
+    if not summary_file.exists():
+        st.info("No results yet. Run `python -m eval.run_eval` and commit eval/summary.json.")
+        return
+    summary = json.loads(summary_file.read_text())
+    table = pd.DataFrame(summary)
+    table.index.name = "metric"
+    st.subheader("Config A vs Config B")
+    st.dataframe(table)
+    if (eval_dir / "results.csv").exists():
+        st.subheader("Per-question results (safety checks)")
+        st.dataframe(pd.read_csv(eval_dir / "results.csv"), hide_index=True)
+    if (eval_dir / "ragas_results.csv").exists():
+        st.subheader("RAGAS scores (Gemini as judge)")
+        st.dataframe(pd.read_csv(eval_dir / "ragas_results.csv"), hide_index=True)
 
 
 if page == "Admin":
     show_admin()
+elif page == "Compare":
+    show_compare()
+elif page == "Audit log":
+    show_audit()
+elif page == "Evaluation":
+    show_evaluation()
 else:
     show_ask()
