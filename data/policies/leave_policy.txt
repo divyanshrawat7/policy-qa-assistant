@@ -1,0 +1,24 @@
+Title: Leave Policy
+Version: 3.1
+Effective date: 2025-01-01
+Expiry date: none
+Status: Approved
+Visibility: All
+Policy owner: Human Resources
+Northwind Technologies Pvt. Ltd. (fictional company, synthetic document for hackathon use)
+
+Section 1: Scope
+This policy applies to all full-time employees of Northwind Technologies after completion of their probation period.
+
+Section 2: Annual Leave
+Employees receive 18 days of paid annual leave per calendar year. Up to 10 unused days may be carried forward to the next year. Carried-forward days expire on 31 March of the following year.
+
+Section 3: Sick Leave
+Employees receive 10 days of paid sick leave per year. A medical certificate is required for sick leave longer than 2 consecutive days.
+
+Section 4: Applying for Leave
+Planned leave must be applied for in the HR Portal at least 7 days in advance and approved by the reporting manager.
+
+Section 5: Parental Leave
+Primary caregivers receive 26 weeks of paid parental leave. Secondary caregivers receive 2 weeks of paid parental leave, to be taken within 3 months of the birth or adoption.
+

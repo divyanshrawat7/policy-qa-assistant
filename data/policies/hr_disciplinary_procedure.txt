@@ -1,0 +1,24 @@
+Title: HR Disciplinary Procedure
+Version: 1.0
+Effective date: 2025-03-01
+Expiry date: none
+Status: Approved
+Visibility: HR-only
+Policy owner: Human Resources
+Northwind Technologies Pvt. Ltd. (fictional company, synthetic document for hackathon use)
+
+Section 1: Purpose
+This confidential procedure guides HR staff in handling misconduct cases fairly and consistently.
+
+Section 2: Investigation
+Every misconduct complaint must be acknowledged within 2 working days and investigated by an HR Business Partner who is not in the employee's reporting line.
+
+Section 3: Warning Levels
+Disciplinary action follows three stages: verbal warning, written warning and final written warning. Written warnings remain on file for 12 months.
+
+Section 4: Gross Misconduct
+Cases of gross misconduct, such as fraud or data theft, may lead to suspension pending investigation, with approval from the HR Director.
+
+Section 5: Appeals
+Employees may appeal any disciplinary decision in writing within 7 days. Appeals are heard by a manager not involved in the original decision.
+

@@ -1,0 +1,21 @@
+Title: Festive Season Work From Home Policy
+Version: 1.0
+Effective date: 2026-12-01
+Expiry date: 2026-12-17
+Status: Approved
+Visibility: All
+Policy owner: Human Resources
+Northwind Technologies Pvt. Ltd. (fictional company, synthetic document for hackathon use)
+
+Section 1: Purpose
+This temporary policy gives employees extra flexibility during the festive season.
+
+Section 2: Extra Remote Days
+From 1 December 2026 until the expiry of this policy, eligible employees may work remotely up to 4 days per week instead of 2.
+
+Section 3: Approval
+Extra remote days must be approved by the reporting manager in the HR Portal at least 2 days in advance.
+
+Section 4: Expiry
+This policy expires on 17 December 2026. After expiry, the Remote Work Policy applies again.
+

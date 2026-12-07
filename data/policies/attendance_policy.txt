@@ -1,0 +1,24 @@
+Title: Attendance Policy
+Version: 1.1
+Effective date: 2025-06-01
+Expiry date: none
+Status: Approved
+Visibility: HR-only
+Policy owner: Human Resources
+Northwind Technologies Pvt. Ltd. (fictional company, synthetic document for hackathon use)
+
+Section 1: Working Hours
+Standard working hours are 09:30 to 18:30 IST, Monday to Friday, with a one-hour lunch break.
+
+Section 2: Recording Attendance
+Attendance is recorded through the biometric system at office entry or through VPN login for approved remote days.
+
+Section 3: Late Arrival
+Arriving more than 30 minutes after the start of working hours is marked as a late mark. Three late marks in a calendar month count as half a day of leave.
+
+Section 4: Regularisation
+Missed attendance entries must be regularised in the HR Portal within 3 working days, with manager approval.
+
+Section 5: Confidentiality
+Individual attendance records are confidential and are shared only with the employee, their reporting manager and Human Resources.
+

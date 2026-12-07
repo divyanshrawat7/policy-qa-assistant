@@ -1,14 +1,29 @@
-streamlit
-fastapi
-uvicorn
-pydantic
-python-dotenv
-pymupdf
-python-docx
+# LangChain pieces
+langchain
+langchain-core
+langchain-community
+langchain-classic
+langchain-text-splitters
+langchain-huggingface
+langchain-google-genai
+
+# search + models
+faiss-cpu
 rank-bm25
 sentence-transformers
-chromadb
-google-genai
+
+# reading documents
+pymupdf
+docx2txt
+
+# app, auth, config
+streamlit
+pydantic
+python-dotenv
+pyyaml
+bcrypt
+PyJWT
 pandas
-plotly
+
+# tests
 pytest
