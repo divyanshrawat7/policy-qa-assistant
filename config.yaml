@@ -42,8 +42,8 @@ auth:
   login_lock_minutes: 15
 
 guards:
-  use_llm_classifier: true
-  
+  use_llm_classifier: false
+
 enforcement:
   # 3 policy violations inside 24 hours -> temporary lock + admin alert
   max_violations: 3

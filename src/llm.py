@@ -9,9 +9,13 @@ from src.config import get_config, get_secret
 
 def _make_model(model_name: str) -> ChatGoogleGenerativeAI:
     cfg = get_config()["models"]
+    api_key = get_secret("GEMINI_API_KEY") or get_secret("GOOGLE_API_KEY")
+    if not api_key:
+        # fail with a message that says exactly what to fix, instead of a vague validation error
+        raise RuntimeError("GEMINI_API_KEY is not set. Add it to .env locally, or to the app's Secrets on Streamlit Cloud.")
     return ChatGoogleGenerativeAI(
         model=model_name,
-        google_api_key=get_secret("GEMINI_API_KEY"),
+        google_api_key=api_key,
         temperature=cfg["temperature"],     # low = consistent answers, which also keeps evaluation repeatable
         timeout=cfg["timeout_seconds"],     # we saw gemini-3.8-flash hang for 26s in testing - never again
         max_retries=1,

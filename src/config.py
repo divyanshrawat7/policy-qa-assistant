@@ -23,9 +23,18 @@ def get_config() -> dict:
 
 
 def get_secret(name: str, default: str | None = None) -> str | None:
-    # Streamlit Cloud also exposes its secrets as environment variables,
-    # so this one function works both locally and when deployed
-    return os.getenv(name, default)
+    # local runs: .env (loaded above) puts values into environment variables.
+    # Streamlit Cloud: values live in the app's Secrets; we read st.secrets directly
+    # in case they weren't copied into the environment.
+    value = os.getenv(name)
+    if value:
+        return value
+    try:
+        import streamlit as st
+        value = st.secrets.get(name)
+    except Exception:
+        value = None
+    return value if value else default
 
 
 def project_path(relative: str) -> Path:
